@@ -4,9 +4,10 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from users.models import UserProfile
+from games.views import get_matches
 
 def home(request):
-    return render(request, 'index.html')
+    return render(request, 'index.html', {'matches': get_matches()})
 
 def register(request):
     if request.method == 'POST':

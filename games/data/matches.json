@@ -1,0 +1,73 @@
+[
+  {
+    "match_id": "PL-2026-001",
+    "home_team": "Arsenal",
+    "away_team": "Chelsea",
+    "date": "2026-10-24T15:00:00+00:00",
+    "location": "Emirates Stadium",
+    "league": "Premier League"
+  },
+  {
+    "match_id": "LL-2026-001",
+    "home_team": "Real Madrid",
+    "away_team": "Valencia",
+    "date": "2026-10-24T18:30:00+00:00",
+    "location": "Santiago Bernabeu",
+    "league": "La Liga"
+  },
+  {
+    "match_id": "SA-2026-001",
+    "home_team": "Inter Milan",
+    "away_team": "AC Milan",
+    "date": "2026-10-25T20:45:00+00:00",
+    "location": "San Siro",
+    "league": "Serie A"
+  },
+  {
+    "match_id": "BL-2026-001",
+    "home_team": "Borussia Dortmund",
+    "away_team": "Bayern Munich",
+    "date": "2026-10-25T17:30:00+00:00",
+    "location": "Signal Iduna Park",
+    "league": "Bundesliga"
+  },{
+    "id": 1,
+    "league": "Premier League",
+    "status": "Upcoming",
+    "date": "2026-10-24",
+    "time": "15:00",
+    "venue": "Emirates Stadium",
+    "home_team": "Arsenal",
+    "away_team": "Chelsea"
+  },
+  {
+    "id": 2,
+    "league": "La Liga",
+    "status": "Upcoming",
+    "date": "2026-10-24",
+    "time": "18:30",
+    "venue": "Santiago Bernabeu",
+    "home_team": "Real Madrid",
+    "away_team": "Valencia"
+  },
+  {
+    "id": 3,
+    "league": "Serie A",
+    "status": "Upcoming",
+    "date": "2026-10-25",
+    "time": "20:45",
+    "venue": "San Siro",
+    "home_team": "Inter Milan",
+    "away_team": "AC Milan"
+  },
+  {
+    "id": 4,
+    "league": "Bundesliga",
+    "status": "Upcoming",
+    "date": "2026-10-25",
+    "time": "17:30",
+    "venue": "Signal Iduna Park",
+    "home_team": "Borussia Dortmund",
+    "away_team": "Bayern Munich"
+  }
+]
