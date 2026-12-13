@@ -1,11 +1,166 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    {{match.home_team}} vs {{match.away_team}}
-</body>
-</html>
+{% extends 'layout.html' %}
+
+{% block title %}{{ match.home_team }} vs {{ match.away_team }} - LOHxBET{% endblock %}
+
+{% block content %}
+<div class="detail-page">
+    <a href="{% url 'games:list' %}" class="back-link"><span aria-hidden="true">&larr;</span> All matches</a>
+
+    <section class="match-panel" aria-label="Match score and status">
+        <div class="detail-topline">
+            <div>
+                <p class="eyebrow">{{ match.league }}</p>
+                <p class="detail-meta">{{ match.date|date:"l, M j, Y" }} <span aria-hidden="true">/</span> {{ match.date|date:"H:i" }} <span aria-hidden="true">/</span> {{ match.location }}</p>
+                <p class="match-id">Match reference {{ match.match_id }}</p>
+            </div>
+            {% if match.effective_status == 'live' %}
+                <span class="status status--live">
+                    <span class="status-dot" aria-hidden="true"></span>Live
+                </span>
+            {% elif match.effective_status == 'finished' %}
+                <span class="status status--finished">
+                    Finished
+                </span>
+            {% else %}
+                <span class="status status--upcoming">
+                    Upcoming
+                </span>
+            {% endif %}
+        </div>
+
+        <div class="detail-scoreboard">
+            <div class="detail-team">
+                <span class="team-side">Home</span>
+                <h1>{{ match.home_team }}</h1>
+            </div>
+            <div class="detail-score">
+                {% if match.has_score %}
+                    <p class="score-caption">
+                        {% if match.effective_status == 'finished' %}Final Score{% else %}Score{% endif %}
+                    </p>
+                    <p class="score-value">
+                        {{ match.home_score }} - {{ match.away_score }}
+                    </p>
+                {% else %}
+                    <span class="vs-label">vs</span>
+                    {% if match.effective_status == 'finished' %}
+                        <p class="score-caption">Final score not recorded</p>
+                    {% endif %}
+                {% endif %}
+            </div>
+            <div class="detail-team detail-team--away">
+                <span class="team-side">Away</span>
+                <h2>{{ match.away_team }}</h2>
+            </div>
+        </div>
+    </section>
+
+    <section class="content-panel">
+        <div class="panel-heading">
+            <p class="eyebrow">The fixture</p>
+            <h2>Match overview</h2>
+        </div>
+        <div class="overview-copy">
+            {% if match.description %}
+                <p>{{ match.description|linebreaksbr }}</p>
+            {% else %}
+                <p>
+                    {{ match.home_team }} vs {{ match.away_team }} in the {{ match.league }},
+                    scheduled for {{ match.date|date:"Y-m-d" }} at {{ match.date|date:"H:i" }}
+                    at {{ match.location }}.
+                    {% if match.effective_status == 'finished' %}
+                        {% if match.has_score %}
+                            The match ended {{ match.home_score }} - {{ match.away_score }}.
+                        {% else %}
+                            This match has finished; the final score has not been recorded yet.
+                        {% endif %}
+                    {% elif match.effective_status == 'live' %}
+                        This match is currently in progress.
+                    {% else %}
+                        This fixture is upcoming.
+                    {% endif %}
+                </p>
+            {% endif %}
+        </div>
+
+        <dl class="detail-facts">
+            <div>
+                <dt>League</dt>
+                <dd>{{ match.league }}</dd>
+            </div>
+            <div>
+                <dt>Date</dt>
+                <dd>{{ match.date|date:"M j, Y" }}</dd>
+            </div>
+            <div>
+                <dt>Kickoff</dt>
+                <dd>{{ match.date|date:"H:i" }}</dd>
+            </div>
+            <div>
+                <dt>Venue</dt>
+                <dd>{{ match.location }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="content-panel">
+        <div class="panel-heading">
+            <p class="eyebrow">Markets</p>
+            <h2>Match odds</h2>
+        </div>
+        {% if match.details %}
+            <div class="odds-grid">
+                <div class="odds-group">
+                    <p class="odds-heading">1X2 / Full time</p>
+                    <div class="odds-options odds-options--three">
+                        <div class="odd-card">
+                            <p>1 <span>Home</span></p>
+                            <strong>{{ match.details.odd_1 }}</strong>
+                        </div>
+                        <div class="odd-card">
+                            <p>X <span>Draw</span></p>
+                            <strong>{{ match.details.odds_draw }}</strong>
+                        </div>
+                        <div class="odd-card">
+                            <p>2 <span>Away</span></p>
+                            <strong>{{ match.details.odd_2 }}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="odds-group">
+                    <p class="odds-heading">Goals / 2.5 line</p>
+                    <div class="odds-options odds-options--two">
+                        <div class="odd-card">
+                            <p>Over 2.5</p>
+                            <strong>{{ match.details.over_2_5 }}</strong>
+                        </div>
+                        <div class="odd-card">
+                            <p>Under 2.5</p>
+                            <strong>{{ match.details.under_2_5 }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if match.details.extra_odds %}
+                <div class="extra-markets">
+                    <p class="odds-heading">Additional markets</p>
+                    <dl class="extra-market-grid">
+                        {% for market_key, market_value in match.details.extra_odds.items %}
+                            <div class="extra-market">
+                                <dt>{{ market_key }}</dt>
+                                <dd>{{ market_value }}</dd>
+                            </div>
+                        {% endfor %}
+                    </dl>
+                </div>
+            {% endif %}
+        {% else %}
+            <p class="empty-state empty-state--compact">
+                Odds for this match have not been recorded yet.
+            </p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

@@ -8,8 +8,10 @@ authors = [
 ]
 requires-python = ">=3.13.13"
 dependencies = [
+    "camoufox>=0.5.8",
     "django>=6.1.1",
     "django-tailwind-cli>=4.8.1",
+    "scrapy>=2.19.0",
 ]
 
 [project.scripts]

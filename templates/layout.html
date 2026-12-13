@@ -6,36 +6,57 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}LOHxBET{% endblock %}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200..700&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+    <link rel="icon" href="{% static 'img/money.png' %}">
     {% tailwind_css %}
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-    <header class="flex w-full flex-col gap-4 bg-blue-600 px-6 py-4 text-white sm:flex-row sm:items-center sm:justify-between">
-        <h1 class="text-2xl font-bold"><a href="{% url 'home' %}">Welcome to LOHxBET</a></h1>
-        <div class="flex flex-wrap items-center gap-3">
+<body class="site-body">
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="{% url 'home' %}" aria-label="LOHxBET home">
+                <span class="brand-mark" aria-hidden="true">L</span>
+                <span>LOH<span class="brand-accent">x</span>BET</span>
+            </a>
+            <nav class="primary-nav" aria-label="Main navigation">
+                <a class="nav-link" href="{% url 'home' %}">Home</a>
+                <a class="nav-link" href="{% url 'games:list' %}">Matches</a>
+            </nav>
+            <div class="account-tools">
             {% if user.is_authenticated %}
-                <p>Logged in as: <strong>{{ user.username }}</strong></p>
-                <a class="cursor-pointer" href="{% url 'balance' %}" ><p>Balance: <strong>{{ user.userprofile.userBalance|floatformat:2 }}$</strong></p></a>
-                <form  action="{% url 'logout' %}" method="post" class="inline">
+                <a class="balance-link" href="{% url 'balance' %}">
+                    <span class="account-name">{{ user.username }}</span>
+                    <span>{{ user.userprofile.userBalance|floatformat:2 }}$</span>
+                </a>
+                <form action="{% url 'logout' %}" method="post">
                     {% csrf_token %}
-                    <button type="submit" class="cursor-pointer rounded bg-white px-3 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50">
-                        Log out
-                    </button>
+                    <button type="submit" class="button button--small button--outline">Log out</button>
                 </form>
             {% else %}
-                <a href="{% url 'login' %}" class="cursor-pointer rounded px-3 py-2 hover:bg-blue-500">Log in</a>
-                <a href="{% url 'register' %}" class="cursor-pointer rounded bg-white px-3 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50">
-                    Sign up
-                </a>
+                <a class="nav-link" href="{% url 'login' %}">Log in</a>
+                <a class="button button--small button--primary" href="{% url 'register' %}">Create account</a>
             {% endif %}
+            </div>
         </div>
     </header>
-    <main class="mx-auto max-w-5xl px-6 py-8">
+    <main class="page-wrap">
+        {% if messages %}
+            <div class="message-stack" aria-live="polite">
+                {% for message in messages %}
+                    <div class="message{% if 'error' in message.tags %} message--error{% else %} message--success{% endif %}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
         {% block content %}
         {% endblock %}
     </main>
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <a class="footer-brand" href="{% url 'home' %}">LOHxBET</a>
+            <p>Fixtures, scores and market odds in one match centre. Bet responsibly.</p>
+            <a class="footer-link" href="{% url 'games:list' %}">Browse matches <span aria-hidden="true">&rarr;</span></a>
+        </div>
+    </footer>
 </body>
 </html>

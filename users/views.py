@@ -1,14 +1,24 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
-from django.contrib.auth import login, logout
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from decimal import Decimal, InvalidOperation
+
+from .models import UserProfile
+
 
 def balance(request):
     if not request.user.is_authenticated:
         return redirect('login')
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if request.method == 'POST':
-        amount=request.POST.get('amount', 0)
-        request.user.userprofile.userBalance = float(request.user.userprofile.userBalance) + float(amount)
-        request.user.userprofile.save()
-        messages.success(request, 'Funds added successfully.')
+        try:
+            amount = Decimal(request.POST.get('amount', '0'))
+        except InvalidOperation:
+            amount = Decimal('0')
+
+        if amount.is_finite() and amount > 0:
+            profile.userBalance += amount
+            profile.save()
+            messages.success(request, 'Funds added successfully.')
+        else:
+            messages.error(request, 'Enter a positive amount.')
     return render(request, 'users/balance.html')

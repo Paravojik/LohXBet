@@ -1,44 +1,54 @@
-<section aria-labelledby="matches-heading" class="mt-10">
-    {% now "U" as current_timestamp %}
-    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+<section aria-labelledby="matches-heading" class="matches-section">
+    <div class="matches-head">
         <div>
-            <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-blue-600 dark:text-blue-300">Football</p>
-            <h2 id="matches-heading" class="font-heading mt-1 text-3xl font-bold text-slate-900 dark:text-white">Current matches</h2>
+            <p class="eyebrow">Football / Fixtures</p>
+            <h2 id="matches-heading" class="section-title">Current matches</h2>
         </div>
-        <a href="{% url 'games:list' %}" class="font-mono text-sm font-semibold text-blue-700 hover:text-blue-500 dark:text-blue-300 dark:hover:text-blue-200">
-            View all matches &rarr;
+        <a href="{% url 'games:list' %}" class="text-link">
+            All matches <span aria-hidden="true">&rarr;</span>
         </a>
     </div>
 
-    <div class="grid gap-4 md:grid-cols-2">
-        {% for match in matches %}
-
-            <article class="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-800">
-                <a href="{% url 'games:match_detail' match.match_id %}">Click to view details</a>
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <p class="font-mono text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-300">{{ match.league }}</p>
-                        <p class="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">{{ match.date|date:"Y-m-d" }} &middot; {{ match.date|date:"H:i" }}</p>
-                    </div>
-                    <span class="rounded-full bg-emerald-100 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                        {% if match.date|date:"U" <  current_timestamp %}
-                            Live
-                        {% else %}
+    <div class="match-grid">
+        {% for match in matches reversed %}
+            <a class="match-card" href="{% url 'games:match_detail' match.match_id %}" aria-label="{{ match.home_team }} vs {{ match.away_team }} match details">
+                <article>
+                    <div class="match-card-head">
+                        <div>
+                            <p class="league-label">{{ match.league }}</p>
+                            <p class="match-meta">{{ match.date|date:"D, M j" }} <span aria-hidden="true">/</span> {{ match.date|date:"H:i" }}</p>
+                        </div>
+                    {% if match.effective_status == 'live' %}
+                        <span class="status status--live">
+                            <span class="status-dot" aria-hidden="true"></span>Live
+                        </span>
+                    {% elif match.effective_status == 'finished' %}
+                        <span class="status status--finished">
+                            Finished
+                        </span>
+                    {% else %}
+                        <span class="status status--upcoming">
                             Upcoming
-                        {% endif %}
-                    </span>
-                </div>
-
-                <div class="mt-6 flex items-center justify-between gap-3">
-                    <p class="font-heading text-xl font-semibold text-slate-900 dark:text-white">{{ match.home_team }}</p>
-                    <span class="font-mono text-sm font-semibold text-slate-400">VS</span>
-                    <p class="font-heading text-right text-xl font-semibold text-slate-900 dark:text-white">{{ match.away_team }}</p>
-                </div>
-                <p class="mt-4 font-mono text-xs text-slate-500 dark:text-slate-400">{{ match.location }}</p>
-            </article>
+                        </span>
+                    {% endif %}
+                    </div>
+                    <div class="scoreline">
+                        <p class="team-name">{{ match.home_team }}</p>
+                    {% if match.has_score %}
+                        <span class="match-score">
+                            {{ match.home_score }} - {{ match.away_score }}
+                        </span>
+                    {% else %}
+                        <span class="vs-label">vs</span>
+                    {% endif %}
+                        <p class="team-name team-name--away">{{ match.away_team }}</p>
+                    </div>
+                    <p class="venue-label">{{ match.location }}</p>
+                </article>
+            </a>
         {% empty %}
-            <p class="rounded-2xl border border-dashed border-slate-300 p-6 font-mono text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                No matches are available right now.
+            <p class="empty-state">
+                No matches are available right now. Check back later for fixtures.
             </p>
         {% endfor %}
     </div>
