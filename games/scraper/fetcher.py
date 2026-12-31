@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
 from camoufox.sync_api import Camoufox
@@ -18,17 +19,34 @@ class CamoufoxFetcher:
         self.detail_wait_ms = detail_wait_ms
         self._cm = None
         self._browser = None
+        self._executor: ThreadPoolExecutor | None = None
 
-    def __enter__(self):
+    def _enter_browser(self):
         self._cm = Camoufox(headless=self.headless)
         self._browser = self._cm.__enter__()
+
+    def _exit_browser(self, exc_type, exc_val, exc_tb):
+        if self._cm is not None:
+            self._cm.__exit__(exc_type, exc_val, exc_tb)
+            self._cm = None
+            self._browser = None
+
+    def __enter__(self):
+        # Run Playwright sync API on a dedicated thread so its event loop
+        # does not trigger Django's SynchronousOnlyOperation on the main thread.
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='camoufox')
+        self._executor.submit(self._enter_browser).result()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if self._cm is not None:
-            self._cm.__exit__(exc_type, exc_val, exc_tb)
+        if self._executor is not None:
+            try:
+                self._executor.submit(self._exit_browser, exc_type, exc_val, exc_tb).result()
+            finally:
+                self._executor.shutdown(wait=True)
+                self._executor = None
 
-    def fetch_list_html(self, url: str) -> str:
+    def _fetch_list_html(self, url: str) -> str:
         page = self._browser.new_page()
         try:
             page.goto(url, wait_until='domcontentloaded')
@@ -45,7 +63,12 @@ class CamoufoxFetcher:
         finally:
             page.close()
 
-    def fetch_detail(self, url: str, extractors: list[MarketExtractor]) -> tuple[str, dict]:
+    def fetch_list_html(self, url: str) -> str:
+        if self._executor is not None:
+            return self._executor.submit(self._fetch_list_html, url).result()
+        return self._fetch_list_html(url)
+
+    def _fetch_detail(self, url: str, extractors: list[MarketExtractor]) -> tuple[str, dict]:
         page = self._browser.new_page()
         try:
             page.goto(url, wait_until='domcontentloaded')
@@ -62,3 +85,8 @@ class CamoufoxFetcher:
             return '', {}
         finally:
             page.close()
+
+    def fetch_detail(self, url: str, extractors: list[MarketExtractor]) -> tuple[str, dict]:
+        if self._executor is not None:
+            return self._executor.submit(self._fetch_detail, url, extractors).result()
+        return self._fetch_detail(url, extractors)

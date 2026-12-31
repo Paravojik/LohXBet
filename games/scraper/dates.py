@@ -8,8 +8,17 @@ DATE_PATTERN = re.compile(
     r'(?P<year>\d{4}).*?(?P<time>\d{1,2}:\d{2})',
     re.IGNORECASE | re.DOTALL,
 )
+RELATIVE_OFFSETS = {
+    'today': 0,
+    'dzisiaj': 0,
+    'dziś': 0,
+    'tomorrow': 1,
+    'jutro': 1,
+    'yesterday': -1,
+    'wczoraj': -1,
+}
 RELATIVE_PATTERN = re.compile(
-    r'(?P<label>today|tomorrow).*?(?P<time>\d{1,2}:\d{2})',
+    r'\b(?P<label>today|tomorrow|yesterday|dzisiaj|dziś|jutro|wczoraj)\b.*?(?P<time>\d{1,2}:\d{2})',
     re.IGNORECASE | re.DOTALL,
 )
 MONTHS = {
@@ -41,7 +50,7 @@ def parse_match_date(value: str, reference_now: datetime | None = None) -> datet
     rel = RELATIVE_PATTERN.search(value)
     if rel:
         hour, minute = map(int, rel.group('time').split(':'))
-        offset = 1 if rel.group('label').lower() == 'tomorrow' else 0
+        offset = RELATIVE_OFFSETS[rel.group('label').lower()]
         base = timezone.localtime(now, tz).date() + timedelta(days=offset)
         return timezone.make_aware(datetime(base.year, base.month, base.day, hour, minute), tz)
 

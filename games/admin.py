@@ -24,3 +24,12 @@ class MatchDetailsAdmin(admin.ModelAdmin):
         'under_2_5',
     )
     search_fields = ('team_home', 'team_away')
+
+from .models import Bet, Match, Match_details
+
+
+@admin.register(Bet)
+class BetAdmin(admin.ModelAdmin):
+    list_display = ('id', 'user', 'match', 'selection', 'stake', 'odds', 'payout', 'status', 'created_at')
+    list_filter = ('status', 'selection', 'created_at')
+    search_fields = ('user__username', 'match__match_id', 'match__home_team', 'match__away_team')

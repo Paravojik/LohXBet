@@ -32,6 +32,9 @@ class ScrapeOptions:
     markets: list[str] = field(default_factory=lambda: ['over_under_2_5'])
     headless: bool = True
     dry_run: bool = False
+    loop: bool = False
+    interval: float = 1.0
+    refresh_details: bool = False
 
     def resolve_league(self) -> LeagueConfig:
         if self.league in LEAGUES:

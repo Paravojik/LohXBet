@@ -1,0 +1,89 @@
+{% extends 'layout.html' %}
+
+{% block title %}My Bets - LOHxBET{% endblock %}
+
+{% block content %}
+<div class="listing-page">
+    <div class="page-heading">
+        <p class="eyebrow">Account / History</p>
+        <h1 class="page-title">My Bets</h1>
+        <p class="page-intro">Track your match-winner bets, locked odds, and settled payouts.</p>
+    </div>
+
+    <div class="bet-summary-grid">
+        <div class="bet-stat-card">
+            <p class="bet-stat-label">Total Bets</p>
+            <strong class="bet-stat-value">{{ bets|length }}</strong>
+        </div>
+        <div class="bet-stat-card">
+            <p class="bet-stat-label">Pending / Won</p>
+            <strong class="bet-stat-value">{{ pending_count }} / {{ won_count }}</strong>
+        </div>
+        <div class="bet-stat-card">
+            <p class="bet-stat-label">Total Staked</p>
+            <strong class="bet-stat-value">{{ total_staked|floatformat:2 }}$</strong>
+        </div>
+        <div class="bet-stat-card bet-stat-card--accent">
+            <p class="bet-stat-label">Total Returned</p>
+            <strong class="bet-stat-value">{{ total_payout|floatformat:2 }}$</strong>
+        </div>
+    </div>
+
+    <section class="content-panel">
+        {% if bets %}
+            <div class="bet-table-wrap">
+                <table class="bet-table">
+                    <thead>
+                        <tr>
+                            <th>Match</th>
+                            <th>Pick</th>
+                            <th>Odds</th>
+                            <th>Stake</th>
+                            <th>Payout</th>
+                            <th>Status</th>
+                            <th>Placed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bet in bets %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'games:match_detail' bet.match.match_id %}" class="text-link">
+                                        {{ bet.match.home_team }} vs {{ bet.match.away_team }}
+                                    </a>
+                                    <div class="bet-table-sub">
+                                        {{ bet.match.league }} &middot;
+                                        {% if bet.match.has_score %}
+                                            {{ bet.match.home_score }} - {{ bet.match.away_score }}
+                                        {% else %}
+                                            {{ bet.match.date|date:"M j, H:i" }}
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td><strong>{{ bet.get_selection_display }}</strong></td>
+                                <td>{{ bet.odds }}</td>
+                                <td>{{ bet.stake|floatformat:2 }}$</td>
+                                <td>
+                                    {% if bet.status == 'won' %}
+                                        <strong class="bet-payout--won">+{{ bet.payout|floatformat:2 }}$</strong>
+                                    {% elif bet.status == 'lost' %}
+                                        0.00$
+                                    {% else %}
+                                        Est. {{ bet.potential_payout|floatformat:2 }}$
+                                    {% endif %}
+                                </td>
+                                <td><span class="status status--{{ bet.status }}">{{ bet.get_status_display }}</span></td>
+                                <td class="bet-table-sub">{{ bet.created_at|date:"M j, H:i" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state">
+                You have not placed any bets yet. <a href="{% url 'games:list' %}" class="text-link">Browse matches</a> to get started.
+            </p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

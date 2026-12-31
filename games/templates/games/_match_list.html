@@ -10,8 +10,8 @@
     </div>
 
     <div class="match-grid">
-        {% for match in matches reversed %}
-            <a class="match-card" href="{% url 'games:match_detail' match.match_id %}" aria-label="{{ match.home_team }} vs {{ match.away_team }} match details">
+        {% for match in matches %}
+            <a class="match-card{% if match.effective_status == 'live' %} match-card--live{% endif %}" href="{% url 'games:match_detail' match.match_id %}" aria-label="{{ match.home_team }} vs {{ match.away_team }} match details">
                 <article>
                     <div class="match-card-head">
                         <div>

@@ -3,7 +3,10 @@
 Modular scraper for fetching this week's football fixtures and odds from OddsPortal and saving them to Django (`Match` and `Match_details`).
 
 ## Usage
-
+``` powershell
+# The common way of using 
+uv run python manage.py scrape --league premier-league --days 7 --mode both --loop --interval 1
+```
 ```powershell
 # Scrape and save this week's Premier League matches (next 7 days)
 uv run python manage.py scrape --league premier-league --days 7
@@ -13,6 +16,9 @@ uv run python manage.py scrape --league premier-league --days 7 --dry-run
 
 # Scrape all finished Premier League results from this season up to today
 uv run python manage.py scrape --league premier-league --mode results
+
+# Run continuously in a loop scraping both upcoming fixtures (7 days) and results, waiting 1s after each run
+uv run python manage.py scrape --league premier-league --days 7 --mode both --loop --interval 1
 
 # Filter by current Monday–Sunday calendar week instead of rolling 7 days
 uv run python manage.py scrape --league premier-league --week-mode calendar_week
@@ -29,11 +35,14 @@ uv run python manage.py scrape --league premier-league --headed
 | `--url` | `None` | Override the OddsPortal league URL |
 | `--days` | `7` | Number of days ahead to include when `--week-mode=rolling` |
 | `--week-mode` | `rolling` | `rolling` (next N days) or `calendar_week` (current Mon–Sun) |
-| `--mode` | `fixtures` | `fixtures` (upcoming matches + detail odds) or `results` (season results + scores, no Over/Under) |
-| `--max-pages` | `1` | Maximum result pages to paginate in `--mode results` |
+| `--mode` | `fixtures` | `fixtures` (upcoming matches + detail odds), `results` (season results + scores), or `both` |
+| `--max-pages` | `1` | Maximum result pages to paginate in `--mode results`/`both` |
 | `--markets` | `over_under_2_5` | Comma-separated extra market keys from `MARKET_EXTRACTORS` |
 | `--dry-run` | `False` | Print scraped JSON to stdout without writing to the database |
 | `--headed` | `False` | Launch Camoufox in visible (non-headless) mode |
+| `--loop` | `False` | Run continuously in a loop until stopped (`Ctrl+C`) |
+| `--interval` | `1.0` | Seconds to wait after a completed run before starting the next cycle |
+| `--refresh-details` | `False` | Re-fetch detail pages even for matches already stored with venue and Over/Under odds |
 
 ## Architecture
 

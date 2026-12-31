@@ -20,6 +20,9 @@
             <nav class="primary-nav" aria-label="Main navigation">
                 <a class="nav-link" href="{% url 'home' %}">Home</a>
                 <a class="nav-link" href="{% url 'games:list' %}">Matches</a>
+                {% if user.is_authenticated %}
+                    <a class="nav-link" href="{% url 'games:my_bets' %}">My Bets</a>
+                {% endif %}
             </nav>
             <div class="account-tools">
             {% if user.is_authenticated %}

@@ -247,6 +247,8 @@ a { color: inherit; }
 }
 
 .match-card:hover { transform: translateY(-2px); border-color: #9baa9d; }
+.match-card--live { border-color: #d98265; background: #fffaf8; }
+.match-card--live:hover { border-color: #b55a3b; }
 .match-card:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 .match-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .league-label { margin: 0; color: var(--pitch); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
@@ -258,6 +260,9 @@ a { color: inherit; }
 .status--live { background: #f7e6df; color: #9a482b; }
 .status--finished { background: #eceee9; color: #626c65; }
 .status--upcoming { background: #e8eee8; color: var(--pitch); }
+.status--pending { background: #f3efe2; color: #7e6522; }
+.status--won { background: #e3f0e5; color: #1f6b34; }
+.status--lost { background: #f6e4e4; color: #9c2f2f; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .scoreline { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin-top: 27px; }
 .team-name { margin: 0; overflow-wrap: anywhere; font-family: Georgia, "Times New Roman", serif; font-size: clamp(16px, 2vw, 21px); font-weight: 600; letter-spacing: -.03em; }
@@ -370,4 +375,65 @@ a:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
   .score-value { font-size: 26px; }
   .detail-score { min-width: 65px; }
   .panel-heading { align-items: flex-start; flex-direction: column; gap: 6px; }
+}
+
+/* Betting & My Bets */
+.bet-form { margin-top: 20px; display: flex; flex-direction: column; gap: 16px; }
+.bet-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.bet-balance { margin: 0; font-size: 12px; color: var(--muted); }
+.bet-balance strong { color: var(--pitch); }
+.odds-group--standalone { margin-top: 20px; }
+.bet-choice { position: relative; display: block; cursor: pointer; }
+.bet-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.odd-card--selectable {
+  display: block;
+  border: 1px solid var(--line);
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.odd-card--selectable:hover { border-color: #9baa9d; transform: translateY(-1px); }
+.bet-choice input:checked + .odd-card--selectable {
+  border-color: var(--pitch);
+  background: #e8eee8;
+  box-shadow: inset 0 0 0 1px var(--pitch);
+}
+.bet-choice input:focus-visible + .odd-card--selectable {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.bet-submit-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.bet-stake-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 700; color: var(--ink); }
+.bet-stake-field input {
+  min-height: 44px; padding: 0 12px; border: 1px solid #cbd3ca;
+  background: white; font: inherit; font-size: 14px; color: var(--ink); width: 170px;
+}
+.bet-stake-field input:focus { border-color: var(--pitch); outline: 3px solid #18453624; }
+.match-user-bets { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.bet-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.bet-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 14px; border: 1px solid var(--line); background: var(--paper);
+}
+.bet-row-meta { margin-left: 10px; font-size: 12px; color: var(--muted); }
+.bet-row-right { display: flex; align-items: center; gap: 12px; }
+.bet-row-payout { font-size: 13px; font-weight: 750; color: var(--ink); }
+
+.bet-summary-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px;
+}
+.bet-stat-card { padding: 18px 20px; border: 1px solid var(--line); background: var(--surface); }
+.bet-stat-card--accent { background: var(--pitch); border-color: var(--pitch); color: white; }
+.bet-stat-card--accent .bet-stat-label { color: #c5d5ca; }
+.bet-stat-card--accent .bet-stat-value { color: var(--lime); }
+.bet-stat-label { margin: 0; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.bet-stat-value { display: block; margin-top: 8px; font-family: Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 600; color: var(--ink); letter-spacing: -.03em; }
+.bet-table-wrap { overflow-x: auto; }
+.bet-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.bet-table th { padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.bet-table td { padding: 14px 12px; border-bottom: 1px solid #eef0ec; vertical-align: middle; }
+.bet-table tbody tr:hover { background: var(--paper); }
+.bet-table-sub { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.bet-payout--won { color: #1f6b34; }
+
+@media (max-width: 700px) {
+  .bet-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

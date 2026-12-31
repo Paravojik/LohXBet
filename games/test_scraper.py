@@ -1,8 +1,11 @@
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 
+from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
 
 from games.models import Match, Match_details
 from games.scraper.config import LEAGUES, ScrapeOptions
@@ -27,6 +30,24 @@ class ScraperDatesTests(TestCase):
         self.assertIsNotNone(tomorrow_dt)
         self.assertEqual((tomorrow_dt.year, tomorrow_dt.month, tomorrow_dt.day), (2026, 11, 27))
         self.assertEqual((tomorrow_dt.hour, tomorrow_dt.minute), (21, 0))
+
+    def test_parse_relative_yesterday_and_polish_labels(self):
+        ref = datetime(2026, 12, 13, 14, 5, tzinfo=dt_timezone.utc)
+        cases = [
+            ('Yesterday, 12 Dec 00:00', (2026, 12, 12, 0, 0)),
+            ('Wczoraj, 12 Gru 00:00', (2026, 12, 12, 0, 0)),
+            ('Dziś, 13 Gru 00:00', (2026, 12, 13, 0, 0)),
+            ('Dzisiaj, 13 Gru 20:30', (2026, 12, 13, 20, 30)),
+            ('Jutro, 14 Gru 15:00', (2026, 12, 14, 15, 0)),
+        ]
+        for raw, expected in cases:
+            parsed = parse_match_date(raw, reference_now=ref)
+            self.assertIsNotNone(parsed, f'Failed to parse {raw!r}')
+            self.assertEqual(
+                (parsed.year, parsed.month, parsed.day, parsed.hour, parsed.minute),
+                expected,
+                f'Unexpected result for {raw!r}',
+            )
 
     def test_is_within_week_rolling_and_calendar(self):
         ref = datetime(2026, 11, 26, 12, 0, tzinfo=dt_timezone.utc)
@@ -166,3 +187,250 @@ class ScraperResultsTests(TestCase):
         self.assertGreater(len(matches), 10)
         self.assertTrue(all(m.status == 'finished' for m in matches))
         self.assertTrue(any(m.home_score is not None and m.away_score is not None for m in matches))
+
+
+class ScraperLoopAndIncrementalTests(TestCase):
+    def test_save_scraped_matches_preserves_details_when_details_not_fetched(self):
+        dt = parse_iso_datetime('2026-11-27T20:00:00.000Z')
+        save_scraped_matches([
+            ScrapedMatch(
+                match_id='m_keep',
+                home_team='Arsenal',
+                away_team='Chelsea',
+                date=dt,
+                league='Premier League',
+                url='https://www.oddsportal.com/football/h2h/a/b/#m_keep',
+                odd_1=Decimal('2.00'),
+                odds_draw=Decimal('3.40'),
+                odd_2=Decimal('3.60'),
+                location='Emirates Stadium',
+                over_2_5=Decimal('1.85'),
+                under_2_5=Decimal('1.95'),
+                extra_odds={'btts_yes': Decimal('1.75')},
+            )
+        ])
+
+        save_scraped_matches([
+            ScrapedMatch(
+                match_id='m_keep',
+                home_team='Arsenal',
+                away_team='Chelsea',
+                date=dt,
+                league='Premier League',
+                url='https://www.oddsportal.com/football/h2h/a/b/#m_keep',
+                odd_1=Decimal('2.05'),
+                odds_draw=Decimal('3.35'),
+                odd_2=Decimal('3.55'),
+                status='finished',
+                home_score=2,
+                away_score=0,
+                details_fetched=False,
+            )
+        ])
+
+        match = Match.objects.get(match_id='m_keep')
+        details = Match_details.objects.get(match=match)
+        self.assertEqual(match.location, 'Emirates Stadium')
+        self.assertEqual(match.status, 'finished')
+        self.assertEqual((match.home_score, match.away_score), (2, 0))
+        self.assertEqual(details.odd_1, Decimal('2.05'))
+        self.assertEqual(details.over_2_5, Decimal('1.85'))
+        self.assertEqual(details.under_2_5, Decimal('1.95'))
+        self.assertEqual(details.extra_odds, {'btts_yes': '1.75'})
+
+    def test_fixtures_skips_detail_fetch_for_populated_match_unless_refreshed(self):
+        future_dt = (timezone.now() + timedelta(days=1)).replace(microsecond=0)
+        future_iso = future_dt.astimezone(dt_timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        list_html = f'''
+        <html><head>
+        <script type="application/ld+json">
+        {{"@type": ["Event", "SportsEvent"], "startDate": "{future_iso}", "url": "https://www.oddsportal.com/football/h2h/a/b/#m_skip"}}
+        </script>
+        </head><body>
+        <div><div>
+            <a href="https://www.oddsportal.com/football/h2h/a/b/#m_skip">
+                <p>Arsenal</p><p>Chelsea</p>
+            </a>
+            <ul><li><p>1.95</p></li><li><p>3.50</p></li><li><p>3.80</p></li></ul>
+        </div></div>
+        </body></html>
+        '''
+        save_scraped_matches([
+            ScrapedMatch(
+                match_id='m_skip',
+                home_team='Arsenal',
+                away_team='Chelsea',
+                date=future_dt,
+                league='Premier League',
+                url='https://www.oddsportal.com/football/h2h/a/b/#m_skip',
+                odd_1=Decimal('1.90'),
+                odds_draw=Decimal('3.50'),
+                odd_2=Decimal('4.00'),
+                location='Emirates Stadium',
+                over_2_5=Decimal('1.80'),
+                under_2_5=Decimal('2.00'),
+            )
+        ])
+
+        class RecordingFetcher:
+            def __init__(self):
+                self.detail_calls = 0
+
+            def fetch_list_html(self, url):
+                return list_html
+
+            def fetch_detail(self, url, extractors):
+                self.detail_calls += 1
+                return '<html></html>', {'over_2_5': Decimal('1.82'), 'under_2_5': Decimal('1.98')}
+
+        fetcher = RecordingFetcher()
+        matches = run_scrape(ScrapeOptions(mode='fixtures', days=7), fetcher=fetcher)
+        self.assertEqual(len(matches), 1)
+        self.assertFalse(matches[0].details_fetched)
+        self.assertEqual(fetcher.detail_calls, 0)
+
+        refreshed = run_scrape(
+            ScrapeOptions(mode='fixtures', days=7, refresh_details=True),
+            fetcher=fetcher,
+        )
+        self.assertTrue(refreshed[0].details_fetched)
+        self.assertEqual(fetcher.detail_calls, 1)
+
+    def test_both_mode_scrapes_fixtures_and_results(self):
+        future_dt = (timezone.now() + timedelta(days=1)).replace(microsecond=0)
+        future_iso = future_dt.astimezone(dt_timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        fixtures_html = f'''
+        <html><head>
+        <script type="application/ld+json">
+        {{"@type": ["Event", "SportsEvent"], "startDate": "{future_iso}", "url": "https://www.oddsportal.com/football/h2h/a/b/#m_fix"}}
+        </script>
+        </head><body>
+        <div><div>
+            <a href="https://www.oddsportal.com/football/h2h/a/b/#m_fix"><p>Arsenal</p><p>Chelsea</p></a>
+            <ul><li><p>1.90</p></li><li><p>3.50</p></li><li><p>4.00</p></li></ul>
+        </div></div>
+        </body></html>
+        '''
+        results_html = '''
+        <html><head>
+        <script type="application/ld+json">
+        {"@type": ["Event", "SportsEvent"], "startDate": "2026-11-20T20:00:00Z", "url": "https://www.oddsportal.com/football/h2h/a/b/#m_res"}
+        </script>
+        </head><body>
+        <div><div>
+            <a href="https://www.oddsportal.com/football/h2h/a/b/#m_res">
+                <p>Liverpool</p><div class="text-black-main">3</div>
+                <p>Everton</p><div class="text-black-main">0</div>
+            </a>
+            <ul><li><p>1.40</p></li><li><p>4.50</p></li><li><p>7.00</p></li></ul>
+        </div></div>
+        </body></html>
+        '''
+
+        class BothFetcher:
+            def fetch_list_html(self, url):
+                return results_html if '/results/' in url else fixtures_html
+
+            def fetch_detail(self, url, extractors):
+                return '<html></html>', {'over_2_5': Decimal('1.85'), 'under_2_5': Decimal('1.95')}
+
+        matches = run_scrape(ScrapeOptions(mode='both', days=7, max_pages=1), fetcher=BothFetcher())
+        ids = {m.match_id for m in matches}
+        self.assertEqual(ids, {'m_fix', 'm_res'})
+
+    @patch('games.management.commands.scrape.time.sleep')
+    @patch('games.management.commands.scrape.CamoufoxFetcher')
+    @patch('games.management.commands.scrape.run_scrape', return_value=[])
+    def test_scrape_command_loop_respects_interval_and_stops_cleanly(
+        self, mock_run_scrape, mock_fetcher_cls, mock_sleep
+    ):
+        mock_sleep.side_effect = [None, KeyboardInterrupt]
+        call_command('scrape', '--league', 'premier-league', '--mode', 'both', '--loop', '--interval', '1')
+        self.assertEqual(mock_run_scrape.call_count, 2)
+        self.assertEqual(mock_sleep.call_count, 2)
+        mock_sleep.assert_called_with(1.0)
+        mock_fetcher_cls.return_value.__enter__.assert_called_once()
+        mock_fetcher_cls.return_value.__exit__.assert_called_once()
+
+    def test_save_scraped_matches_preserves_date_when_result_has_no_exact_time(self):
+        kickoff_dt = parse_iso_datetime('2026-12-12T17:30:00.000Z')
+        save_scraped_matches([
+            ScrapedMatch(
+                match_id='m_date_keep',
+                home_team='Arsenal',
+                away_team='Chelsea',
+                date=kickoff_dt,
+                league='Premier League',
+                url='https://www.oddsportal.com/football/h2h/a/b/#m_date_keep',
+                odd_1=Decimal('2.00'),
+                odds_draw=Decimal('3.40'),
+                odd_2=Decimal('3.60'),
+                location='Emirates Stadium',
+                over_2_5=Decimal('1.85'),
+                under_2_5=Decimal('1.95'),
+                has_exact_time=True,
+            )
+        ])
+
+        save_scraped_matches([
+            ScrapedMatch(
+                match_id='m_date_keep',
+                home_team='Arsenal',
+                away_team='Chelsea',
+                date=parse_iso_datetime('2026-12-12T00:00:00.000Z'),
+                league='Premier League',
+                url='https://www.oddsportal.com/football/h2h/a/b/#m_date_keep',
+                odd_1=Decimal('2.05'),
+                odds_draw=Decimal('3.35'),
+                odd_2=Decimal('3.55'),
+                status='finished',
+                home_score=2,
+                away_score=1,
+                details_fetched=False,
+                has_exact_time=False,
+            )
+        ])
+
+        match = Match.objects.get(match_id='m_date_keep')
+        details = Match_details.objects.get(match=match)
+        self.assertEqual(match.status, 'finished')
+        self.assertEqual(match.date, kickoff_dt)
+        self.assertEqual(details.time, kickoff_dt)
+
+    def test_live_matches_parsed_as_live_from_now_snapshots(self):
+        now1_path = DATA_DIR / 'Now1.Premier League Kursy bukmacherskie, Piłka nożna Anglia.html'
+        now2_path = DATA_DIR / 'Now2.Premier League wyniki i wyniki, Piłka nożna Anglia _ OddsPortal.html'
+        ref = datetime(2026, 12, 13, 14, 5, tzinfo=dt_timezone.utc)
+
+        fixtures = parse_list_html(
+            now1_path.read_text(encoding='utf-8', errors='ignore'),
+            league=LEAGUES['premier-league'],
+            now=ref,
+            days=7,
+        )
+        by_id = {m.match_id: m for m in fixtures}
+        self.assertIn('Op5wFtYI', by_id)
+        self.assertEqual(by_id['Op5wFtYI'].status, 'live')
+        self.assertEqual((by_id['Op5wFtYI'].home_score, by_id['Op5wFtYI'].away_score), (0, 0))
+        self.assertEqual(by_id['Op5wFtYI'].location, 'Emirates Stadium')
+        self.assertIn('jHSjtJWH', by_id)
+        self.assertEqual(by_id['jHSjtJWH'].status, 'live')
+        self.assertEqual((by_id['jHSjtJWH'].home_score, by_id['jHSjtJWH'].away_score), (1, 0))
+
+        results = parse_results_html(
+            now2_path.read_text(encoding='utf-8', errors='ignore'),
+            league=LEAGUES['premier-league'],
+            now=ref,
+        )
+        res_by_id = {m.match_id: m for m in results}
+        self.assertEqual(res_by_id['Op5wFtYI'].status, 'live')
+        self.assertEqual((res_by_id['Op5wFtYI'].home_score, res_by_id['Op5wFtYI'].away_score), (0, 0))
+        self.assertEqual(res_by_id['jHSjtJWH'].status, 'live')
+        self.assertEqual((res_by_id['jHSjtJWH'].home_score, res_by_id['jHSjtJWH'].away_score), (1, 0))
+        self.assertEqual(res_by_id['riPrru25'].status, 'finished')
+        self.assertFalse(res_by_id['riPrru25'].has_exact_time)
+        self.assertEqual(
+            (res_by_id['riPrru25'].date.year, res_by_id['riPrru25'].date.month, res_by_id['riPrru25'].date.day),
+            (2026, 12, 12),
+        )
+        self.assertEqual((res_by_id['riPrru25'].date.hour, res_by_id['riPrru25'].date.minute), (0, 0))

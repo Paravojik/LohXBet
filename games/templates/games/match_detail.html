@@ -36,7 +36,7 @@
             <div class="detail-score">
                 {% if match.has_score %}
                     <p class="score-caption">
-                        {% if match.effective_status == 'finished' %}Final Score{% else %}Score{% endif %}
+                        {% if match.effective_status == 'finished' %}Final Score{% elif match.effective_status == 'live' %}Live Score{% else %}Score{% endif %}
                     </p>
                     <p class="score-value">
                         {{ match.home_score }} - {{ match.away_score }}
@@ -108,13 +108,55 @@
             <p class="eyebrow">Markets</p>
             <h2>Match odds</h2>
         </div>
+
         {% if match.details %}
-            <div class="odds-grid">
-                <div class="odds-group">
+            {% if match.is_betting_open and user.is_authenticated %}
+                <form method="post" class="bet-form">
+                    {% csrf_token %}
+                    <div class="odds-group">
+                        <div class="bet-group-head">
+                            <p class="odds-heading">1X2 / Full time — Select winner</p>
+                            <p class="bet-balance">Balance: <strong>{{ user_balance|floatformat:2 }}$</strong></p>
+                        </div>
+                        <div class="odds-options odds-options--three">
+                            <label class="bet-choice">
+                                <input type="radio" name="selection" value="1" required>
+                                <span class="odd-card odd-card--selectable">
+                                    <p>1 <span>{{ match.home_team }}</span></p>
+                                    <strong>{{ match.details.odd_1 }}</strong>
+                                </span>
+                            </label>
+                            <label class="bet-choice">
+                                <input type="radio" name="selection" value="X" required>
+                                <span class="odd-card odd-card--selectable">
+                                    <p>X <span>Draw</span></p>
+                                    <strong>{{ match.details.odds_draw }}</strong>
+                                </span>
+                            </label>
+                            <label class="bet-choice">
+                                <input type="radio" name="selection" value="2" required>
+                                <span class="odd-card odd-card--selectable">
+                                    <p>2 <span>{{ match.away_team }}</span></p>
+                                    <strong>{{ match.details.odd_2 }}</strong>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bet-submit-row">
+                        <label class="bet-stake-field">
+                            <span>Stake ($)</span>
+                            <input type="number" name="stake" step="0.01" min="0.01" placeholder="10.00" required>
+                        </label>
+                        <button type="submit" class="button button--primary">Place bet</button>
+                    </div>
+                </form>
+            {% else %}
+                <div class="odds-group odds-group--standalone">
                     <p class="odds-heading">1X2 / Full time</p>
                     <div class="odds-options odds-options--three">
                         <div class="odd-card">
-                            <p>1 <span>Home</span></p>
+                            <p>1 <span>{{ match.home_team }}</span></p>
                             <strong>{{ match.details.odd_1 }}</strong>
                         </div>
                         <div class="odd-card">
@@ -122,38 +164,41 @@
                             <strong>{{ match.details.odds_draw }}</strong>
                         </div>
                         <div class="odd-card">
-                            <p>2 <span>Away</span></p>
+                            <p>2 <span>{{ match.away_team }}</span></p>
                             <strong>{{ match.details.odd_2 }}</strong>
                         </div>
                     </div>
                 </div>
+                {% if not match.is_betting_open %}
+                    <p class="empty-state empty-state--compact">Betting is closed for this match.</p>
+                {% else %}
+                    <p class="empty-state empty-state--compact">
+                        <a href="{% url 'login' %}" class="text-link">Log in</a> to place a bet on this match.
+                    </p>
+                {% endif %}
+            {% endif %}
 
-                <div class="odds-group">
-                    <p class="odds-heading">Goals / 2.5 line</p>
-                    <div class="odds-options odds-options--two">
-                        <div class="odd-card">
-                            <p>Over 2.5</p>
-                            <strong>{{ match.details.over_2_5 }}</strong>
-                        </div>
-                        <div class="odd-card">
-                            <p>Under 2.5</p>
-                            <strong>{{ match.details.under_2_5 }}</strong>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {% if match.details.extra_odds %}
-                <div class="extra-markets">
-                    <p class="odds-heading">Additional markets</p>
-                    <dl class="extra-market-grid">
-                        {% for market_key, market_value in match.details.extra_odds.items %}
-                            <div class="extra-market">
-                                <dt>{{ market_key }}</dt>
-                                <dd>{{ market_value }}</dd>
+            {% if user_bets %}
+                <div class="match-user-bets">
+                    <p class="odds-heading">Your bets on this match</p>
+                    <div class="bet-list">
+                        {% for bet in user_bets %}
+                            <div class="bet-row">
+                                <div>
+                                    <strong>{{ bet.get_selection_display }}</strong>
+                                    <span class="bet-row-meta">{{ bet.stake|floatformat:2 }}$ @ {{ bet.odds }}</span>
+                                </div>
+                                <div class="bet-row-right">
+                                    <span class="status status--{{ bet.status }}">{{ bet.get_status_display }}</span>
+                                    <span class="bet-row-payout">
+                                        {% if bet.status == 'won' %}+{{ bet.payout|floatformat:2 }}$
+                                        {% elif bet.status == 'lost' %}0.00$
+                                        {% else %}Est. {{ bet.potential_payout|floatformat:2 }}${% endif %}
+                                    </span>
+                                </div>
                             </div>
                         {% endfor %}
-                    </dl>
+                    </div>
                 </div>
             {% endif %}
         {% else %}
